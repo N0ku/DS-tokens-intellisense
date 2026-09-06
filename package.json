@@ -39,6 +39,8 @@
   "main": "./dist/extension.js",
   "activationEvents": [
     "workspaceContains:tokens/**/*.json",
+    "workspaceContains:**/{core,components,semantic}.json",
+    "workspaceContains:**/{components,semantic}.*.json",
     "onLanguage:css",
     "onStartupFinished"
   ],
@@ -96,8 +98,8 @@
       "properties": {
         "dsTokens.tokensGlob": {
           "type": "string",
-          "default": "**/tokens/**/*.json",
-          "description": "Glob des fichiers de design tokens, relatif à la racine du workspace."
+          "default": "{**/tokens/**/*.json,**/core.json,**/components.json,**/semantic.json,**/components.*.json,**/semantic.*.json}",
+          "description": "Glob des fichiers de design tokens, relatif à la racine du workspace. Par défaut : le dossier tokens/, plus core.json, components.json, semantic.json et leurs variantes par thème (components.dark.json, semantic.light.json…)."
         },
         "dsTokens.nameHighlights": {
           "type": "boolean",

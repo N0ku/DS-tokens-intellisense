@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TokenIndex } from '../src/tokenIndex.ts';
+import { TokenIndex, inferLayer } from '../src/tokenIndex.ts';
 import { analyzeTokens, analyzeCss, canLintCss, extractCssDecls } from '../src/diagnostics.ts';
 
 function fixtureIndex(
@@ -165,4 +165,81 @@ test('tokens hors racine : les couches sont reconnues en sous-chemin', () => {
   assert.equal(index.themesForFile('/ws/example/tokens/semantic/light.json')[0], 'light');
   assert.ok(index.cssVars().has('--button-padding-x'));
   assert.equal(index.resolve('button.background', 'dark').terminal, '#378ADD');
+});
+
+test('layout plat : core.json / components.json / semantic.json et variantes par thème', () => {
+  assert.equal(inferLayer('/ws/core.json'), 'core');
+  assert.equal(inferLayer('/ws/tokens/core.json'), 'core');
+  assert.equal(inferLayer('/ws/components.json'), 'component');
+  assert.equal(inferLayer('/ws/component.json'), 'component');
+  assert.equal(inferLayer('/ws/semantic.json'), 'semantic');
+  assert.equal(inferLayer('/ws/components.light.json'), 'component:light');
+  assert.equal(inferLayer('/ws/components.dark.json'), 'component:dark');
+  assert.equal(inferLayer('/ws/semantic.light.json'), 'semantic:light');
+  assert.equal(inferLayer('/ws/semantic.dark.json'), 'semantic:dark');
+  assert.equal(inferLayer('/ws/semantic.dark.tokens.json'), 'semantic:dark');
+  assert.equal(inferLayer('C:\\ws\\tokens\\semantic.light.json'), 'semantic:light');
+  // core n'a pas de variante par thème
+  assert.equal(inferLayer('/ws/core.light.json'), 'core');
+  // le layout par dossiers garde la priorité
+  assert.equal(inferLayer('/ws/tokens/semantic/light.json'), 'semantic:light');
+  assert.equal(inferLayer('/ws/tokens/component/button.json'), 'component');
+  // un autre JSON sous tokens/ reste core
+  assert.equal(inferLayer('/ws/tokens/typography.json'), 'core');
+});
+
+test('layout plat : résolution par thème avec semantic.<theme>.json et components.<theme>.json', () => {
+  const index = new TokenIndex();
+  index.indexFile(
+    '/ws/core.json',
+    JSON.stringify({
+      color: {
+        blue: {
+          '500': { $value: '#378ADD', $type: 'color' },
+          '600': { $value: '#185FA5', $type: 'color' },
+        },
+        white: { $value: '#FFFFFF', $type: 'color' },
+      },
+    })
+  );
+  index.indexFile(
+    '/ws/semantic.json',
+    JSON.stringify({ color: { content: { inverse: { $value: '{color.white}', $type: 'color' } } } })
+  );
+  index.indexFile(
+    '/ws/semantic.light.json',
+    JSON.stringify({ color: { action: { primary: { $value: '{color.blue.600}', $type: 'color' } } } })
+  );
+  index.indexFile(
+    '/ws/semantic.dark.json',
+    JSON.stringify({ color: { action: { primary: { $value: '{color.blue.500}', $type: 'color' } } } })
+  );
+  index.indexFile(
+    '/ws/components.json',
+    JSON.stringify({ button: { label: { $value: '{color.content.inverse}', $type: 'color' } } })
+  );
+  index.indexFile(
+    '/ws/components.light.json',
+    JSON.stringify({ button: { background: { $value: '{color.action.primary}', $type: 'color' } } })
+  );
+  index.indexFile(
+    '/ws/components.dark.json',
+    JSON.stringify({ button: { background: { $value: '{color.blue.500}', $type: 'color' } } })
+  );
+
+  assert.deepEqual(index.themeNames(), ['light', 'dark']);
+  assert.deepEqual(index.themesForFile('/ws/semantic.dark.json'), ['dark']);
+  assert.deepEqual(index.themesForFile('/ws/components.light.json'), ['light']);
+  assert.deepEqual(index.themesForFile('/ws/semantic.json'), ['light', 'dark']);
+  assert.deepEqual(index.themesForFile('/ws/components.json'), ['light', 'dark']);
+
+  // Les couches partagées (core, semantic.json, components.json) sont visibles dans chaque thème
+  assert.equal(index.resolve('button.label', 'light').terminal, '#FFFFFF');
+  assert.equal(index.resolve('button.label', 'dark').terminal, '#FFFFFF');
+  // Les couches par thème se résolvent dans LEUR thème
+  assert.equal(index.resolve('button.background', 'light').terminal, '#185FA5');
+  assert.equal(index.resolve('button.background', 'dark').terminal, '#378ADD');
+  assert.equal(index.resolve('color.action.primary', 'dark').terminal, '#378ADD');
+  // Aucun faux positif : tout est résolu dans les deux thèmes
+  assert.deepEqual(analyzeTokens(index), []);
 });

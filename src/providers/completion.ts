@@ -79,7 +79,7 @@ export function registerCompletion(
               const hex = firstColor(index, key, themes);
               if (hex) item.documentation = hex;
             }
-            item.sortText = entry.layer.startsWith('semantic:') ? '1' + key : '2' + key;
+            item.sortText = entry.layer.startsWith('semantic') ? '1' + key : '2' + key;
             items.push(item);
           }
           return items;

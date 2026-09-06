@@ -8,7 +8,10 @@ import { registerColors, refreshCssColorDecorations, refreshTokenNameHighlights 
 import { registerSemanticTokens } from './providers/semanticTokens.ts';
 
 const SOURCE = 'ds-tokens';
-const DEFAULT_TOKENS_GLOB = '**/tokens/**/*.json';
+// Dossier tokens/ classique, plus les fichiers plats core.json, components.json,
+// semantic.json et leurs variantes par thème (components.dark.json, semantic.light.json…)
+const DEFAULT_TOKENS_GLOB =
+  '{**/tokens/**/*.json,**/core.json,**/components.json,**/semantic.json,**/components.*.json,**/semantic.*.json}';
 /** Sortie de build : ni source de tokens (doublons générés), ni CSS à linter. */
 const EXCLUDE = '{**/node_modules/**,**/build/**,**/dist/**}';
 

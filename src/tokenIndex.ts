@@ -24,7 +24,7 @@ export interface TokenEntry {
   nameSpan: Span;
   /** Position de la string $value (cible des squiggles) */
   valueSpan: Span;
-  /** 'core' | 'component' | 'semantic:<theme>' */
+  /** '<kind>' ou '<kind>:<theme>', kind ∈ core | component | semantic. Ex. 'core', 'semantic:light', 'component:dark' */
   layer: string;
 }
 
@@ -44,13 +44,29 @@ export const ALIAS_RE = /\{([^{}]+)\}/g;
 /** Un $value qui est exactement un alias */
 export const FULL_ALIAS_RE = /^\{([^{}]+)\}$/;
 
-// Le nom du thème est le nom du fichier, suffixe conventionnel .tokens.json accepté
-const SEMANTIC_LAYER_RE = /tokens[\\/]semantic[\\/]([^\\/]+?)(?:\.tokens)?\.json$/;
+// Layout par dossiers : tokens/semantic/<theme>.json (suffixe .tokens.json accepté), tokens/component/*.json
+const SEMANTIC_DIR_RE = /tokens[\\/]semantic[\\/]([^\\/]+?)(?:\.tokens)?\.json$/;
+const COMPONENT_DIR_RE = /tokens[\\/]components?[\\/]/;
+// Layout par fichiers : core.json, components.json, semantic.json, et leurs variantes
+// par thème components.<theme>.json / semantic.<theme>.json (suffixe .tokens.json accepté)
+const FLAT_FILE_RE = /(?:^|[\\/])(core|components?|semantic)(?:\.([^.\\/]+))?(?:\.tokens)?\.json$/;
+
+/** Thème porté par une couche ('semantic:light' → 'light'), ou undefined pour une couche partagée. */
+export function layerTheme(layer: string): string | undefined {
+  const i = layer.indexOf(':');
+  return i === -1 ? undefined : layer.slice(i + 1);
+}
 
 export function inferLayer(file: string): string {
-  const m = SEMANTIC_LAYER_RE.exec(file);
-  if (m) return `semantic:${m[1]}`;
-  if (/tokens[\\/]component[\\/]/.test(file)) return 'component';
+  const dir = SEMANTIC_DIR_RE.exec(file);
+  if (dir) return `semantic:${dir[1]}`;
+  if (COMPONENT_DIR_RE.test(file)) return 'component';
+  const flat = FLAT_FILE_RE.exec(file);
+  if (flat) {
+    const kind = flat[1] === 'components' ? 'component' : flat[1];
+    // core.<x>.json n'a pas de sens par thème : la couche core reste partagée
+    return flat[2] && kind !== 'core' ? `${kind}:${flat[2]}` : kind;
+  }
   return 'core';
 }
 
@@ -126,17 +142,15 @@ export class TokenIndex {
     return names.length ? names : ['default'];
   }
 
-  /** L'ensemble résolvable pour un thème : core + component + sémantique de CE thème (miroir de build.js). */
+  /** L'ensemble résolvable pour un thème : couches partagées + couches de CE thème (miroir de build.js). */
   themeSet(theme: string): Map<string, TokenEntry> {
     return this.buildCache().themes.get(theme) ?? this.sharedSet();
   }
 
   /** Thèmes contre lesquels valider une référence écrite dans ce fichier. */
   themesForFile(file: string): string[] {
-    const layer = inferLayer(file);
-    const m = /^semantic:(.+)$/.exec(layer);
-    if (m) return [m[1]];
-    return this.themeNames();
+    const theme = layerTheme(inferLayer(file));
+    return theme ? [theme] : this.themeNames();
   }
 
   /** Reverse map custom property CSS → définitions (une par thème pour la couche sémantique). */
@@ -170,7 +184,7 @@ export class TokenIndex {
     const shared = new Map<string, TokenEntry>();
     for (const entries of this.byFile.values()) {
       for (const e of entries) {
-        if (!e.layer.startsWith('semantic:')) shared.set(e.key, e);
+        if (layerTheme(e.layer) === undefined) shared.set(e.key, e);
       }
     }
     return shared;
@@ -180,27 +194,27 @@ export class TokenIndex {
     if (this.cache) return this.cache;
 
     const shared = this.sharedSet();
-    const semantic = new Map<string, TokenEntry[]>();
+    // Entrées propres à un thème (semantic:<theme>, component:<theme>), regroupées par thème
+    const themed = new Map<string, TokenEntry[]>();
     for (const entries of this.byFile.values()) {
       for (const e of entries) {
-        const m = /^semantic:(.+)$/.exec(e.layer);
-        if (m) {
-          const list = semantic.get(m[1]) ?? [];
-          list.push(e);
-          semantic.set(m[1], list);
-        }
+        const theme = layerTheme(e.layer);
+        if (theme === undefined) continue;
+        const list = themed.get(theme) ?? [];
+        list.push(e);
+        themed.set(theme, list);
       }
     }
 
     // 'light' d'abord pour des résolutions déterministes côté hover/couleurs
-    const themeOrder = [...semantic.keys()].sort((a, b) =>
+    const themeOrder = [...themed.keys()].sort((a, b) =>
       a === 'light' ? -1 : b === 'light' ? 1 : a.localeCompare(b)
     );
 
     const themes = new Map<string, Map<string, TokenEntry>>();
     for (const theme of themeOrder) {
       const set = new Map(shared);
-      for (const e of semantic.get(theme)!) set.set(e.key, e);
+      for (const e of themed.get(theme)!) set.set(e.key, e);
       themes.set(theme, set);
     }
 

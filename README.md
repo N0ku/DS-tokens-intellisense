@@ -9,7 +9,7 @@ IntelliSense for [DTCG](https://design-tokens.github.io/community-group/format/)
 
 ## Diagnostics
 
-In token files (`**/tokens/**/*.json`, configurable):
+In token files (configurable; by default any `tokens/**/*.json`, plus `core.json`, `components.json`, `semantic.json` and their per-theme variants `components.<theme>.json` / `semantic.<theme>.json` anywhere in the workspace):
 
 | Issue | Severity |
 | --- | --- |
@@ -43,13 +43,25 @@ Diagnostics update while you type, without waiting for a save.
 
 ## Modèle de résolution multi-thèmes
 
-The model reflects a multi-theme Style Dictionary build: core and component layers are shared, and each `tokens/semantic/<theme>.tokens.json` file forms a theme-specific resolution set. It is therefore normal, not an error, for light and dark to define the same paths; however, a token defined in only one theme triggers a warning on its usages.
+The model reflects a multi-theme Style Dictionary build: shared layers (core, component, and a theme-less `semantic.json`) are visible to every theme, and each themed file forms a theme-specific resolution set. It is therefore normal, not an error, for light and dark to define the same paths; however, a token defined in only one theme triggers a warning on its usages.
+
+Two layouts are recognized, and can be mixed:
+
+| Layer | Folder layout | Flat layout |
+| --- | --- | --- |
+| Core (shared) | `tokens/core/*.json` | `core.json` |
+| Component (shared) | `tokens/component/*.json` | `components.json` |
+| Component, per theme | — | `components.light.json`, `components.dark.json` |
+| Semantic (shared) | — | `semantic.json` |
+| Semantic, per theme | `tokens/semantic/light.json`, `tokens/semantic/dark.json` | `semantic.light.json`, `semantic.dark.json` |
+
+The `.tokens.json` suffix is accepted everywhere (`semantic.dark.tokens.json`). Any other JSON file under `tokens/` is treated as core.
 
 ## Réglages
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `dsTokens.tokensGlob` | `**/tokens/**/*.json` | Where to find token files |
+| `dsTokens.tokensGlob` | `{**/tokens/**/*.json,**/core.json,**/components.json,**/semantic.json,**/components.*.json,**/semantic.*.json}` | Where to find token files |
 | `dsTokens.nameHighlights` | `true` | Highlight color token names with their color |
 
 ## License
