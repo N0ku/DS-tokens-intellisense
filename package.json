@@ -1,8 +1,8 @@
 {
   "name": "ds-tokens-intellisense",
   "displayName": "DS Tokens IntelliSense",
-  "description": "IntelliSense pour les design tokens DTCG : diagnostics (références cassées par thème, couleurs invalides, cycles), complétion, hover, navigation et couleurs, dans les JSON de tokens et le CSS",
-  "version": "0.1.4",
+  "description": "IntelliSense for DTCG design tokens: diagnostics (theme-broken references, invalid colors, cycles), completion, hover, navigation, and color swatches in token JSON and CSS",
+  "version": "0.1.5",
   "publisher": "n0ku",
   "license": "MIT",
   "icon": "assets/imgs/DS-logo.png",
