@@ -1,0 +1,8 @@
+{
+  "tokenSetOrder": [
+    "core/core",
+    "semantic/wonder/light",
+    "semantic/wonder/dark",
+    "component/button/web"
+  ]
+}

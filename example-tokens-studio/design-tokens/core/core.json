@@ -1,0 +1,88 @@
+{
+  "vp": {
+    "core": {
+      "color": {
+        "black": {
+          "type": "color",
+          "value": "#000000"
+        },
+        "white": {
+          "type": "color",
+          "value": "#FFFFFF"
+        },
+        "transparent": {
+          "type": "color",
+          "value": "transparent"
+        },
+        "blue": {
+          "100": {
+            "type": "color",
+            "value": "#D6E9FA"
+          },
+          "500": {
+            "type": "color",
+            "value": "#3643BA"
+          },
+          "700": {
+            "type": "color",
+            "value": "#1A2378"
+          }
+        },
+        "grey": {
+          "100": {
+            "type": "color",
+            "value": "#F5F4F5"
+          },
+          "900": {
+            "type": "color",
+            "value": "#101010"
+          }
+        }
+      },
+      "spacing": {
+        "200": {
+          "type": "spacing",
+          "value": "8"
+        },
+        "400": {
+          "type": "spacing",
+          "value": "16"
+        }
+      },
+      "border-radius": {
+        "200": {
+          "type": "borderRadius",
+          "value": "8"
+        },
+        "full": {
+          "type": "borderRadius",
+          "value": "9999"
+        }
+      },
+      "font-family": {
+        "inter": {
+          "type": "fontFamilies",
+          "value": "Inter"
+        }
+      },
+      "font-size": {
+        "300": {
+          "type": "fontSizes",
+          "value": "16"
+        }
+      },
+      "font-weight": {
+        "600": {
+          "type": "fontWeights",
+          "value": "SemiBold"
+        }
+      },
+      "line-height": {
+        "300": {
+          "type": "lineHeights",
+          "value": "150%"
+        }
+      }
+    }
+  }
+}

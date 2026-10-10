@@ -1,0 +1,72 @@
+{
+  "vp": {
+    "semantic": {
+      "color": {
+        "container": {
+          "brand": {
+            "type": "color",
+            "value": "{vp.core.color.blue.100}"
+          }
+        },
+        "content": {
+          "primary": {
+            "type": "color",
+            "value": "{vp.core.color.grey.100}"
+          },
+          "on-brand": {
+            "type": "color",
+            "value": "{vp.core.color.black}"
+          }
+        },
+        "background": {
+          "main": {
+            "type": "color",
+            "value": "{vp.core.color.grey.900}"
+          }
+        }
+      },
+      "spacing": {
+        "m": {
+          "type": "spacing",
+          "value": "{vp.core.spacing.400}"
+        },
+        "s": {
+          "type": "spacing",
+          "value": "{vp.core.spacing.200}"
+        }
+      },
+      "border-radius": {
+        "full": {
+          "type": "borderRadius",
+          "value": "{vp.core.border-radius.full}"
+        }
+      },
+      "typography": {
+        "label": {
+          "type": "typography",
+          "value": {
+            "fontFamily": "{vp.core.font-family.inter}",
+            "fontSize": "{vp.core.font-size.300}",
+            "fontWeight": "{vp.core.font-weight.600}",
+            "lineHeight": "{vp.core.line-height.300}"
+          }
+        }
+      },
+      "box-shadow": {
+        "focus": {
+          "type": "boxShadow",
+          "value": [
+            {
+              "type": "dropShadow",
+              "x": "0",
+              "y": "0",
+              "blur": "0",
+              "spread": "4",
+              "color": "{vp.core.color.black}"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

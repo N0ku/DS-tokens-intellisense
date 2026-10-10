@@ -1,0 +1,30 @@
+[
+  {
+    "id": "wonder-light",
+    "name": "wonder-light",
+    "group": "Theme",
+    "selectedTokenSets": {
+      "core/core": "source",
+      "semantic/wonder/light": "enabled"
+    }
+  },
+  {
+    "id": "wonder-dark",
+    "name": "wonder-dark",
+    "group": "Theme",
+    "selectedTokenSets": {
+      "core/core": "source",
+      "semantic/wonder/dark": "enabled"
+    }
+  },
+  {
+    "id": "web",
+    "name": "Web",
+    "group": "Vitamin Play Web",
+    "selectedTokenSets": {
+      "core/core": "source",
+      "semantic/wonder/light": "source",
+      "component/button/web": "enabled"
+    }
+  }
+]

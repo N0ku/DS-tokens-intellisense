@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import type { TokenIndex } from '../tokenIndex.ts';
+import type { TokenDocs } from './tokenDocs.ts';
 
 const JSON_ALIAS_RE = /\{[^{}]+\}/;
 const CSS_VAR_RE = /--[A-Za-z0-9_-]+/;
@@ -28,12 +29,13 @@ function chainMarkdown(index: TokenIndex, key: string, themes: string[]): vscode
 export function registerHover(
   context: vscode.ExtensionContext,
   index: TokenIndex,
-  tokenFilter: vscode.DocumentFilter,
+  tokenDocs: TokenDocs,
   cssFilter: vscode.DocumentFilter
 ) {
   context.subscriptions.push(
-    vscode.languages.registerHoverProvider(tokenFilter, {
+    vscode.languages.registerHoverProvider(tokenDocs.selector, {
       provideHover(doc, pos) {
+        if (!tokenDocs.isTokenDoc(doc)) return undefined;
         const range = doc.getWordRangeAtPosition(pos, JSON_ALIAS_RE);
         if (!range) return undefined;
         const key = doc.getText(range).slice(1, -1).trim();

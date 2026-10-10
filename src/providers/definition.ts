@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import type { Span, TokenEntry, TokenIndex } from '../tokenIndex.ts';
+import type { TokenDocs } from './tokenDocs.ts';
 
 const JSON_ALIAS_RE = /\{[^{}]+\}/;
 const CSS_VAR_RE = /--[A-Za-z0-9_-]+/;
@@ -21,12 +22,13 @@ async function toLocations(entries: TokenEntry[]): Promise<vscode.Location[]> {
 export function registerDefinition(
   context: vscode.ExtensionContext,
   index: TokenIndex,
-  tokenFilter: vscode.DocumentFilter,
+  tokenDocs: TokenDocs,
   cssFilter: vscode.DocumentFilter
 ) {
   context.subscriptions.push(
-    vscode.languages.registerDefinitionProvider(tokenFilter, {
+    vscode.languages.registerDefinitionProvider(tokenDocs.selector, {
       async provideDefinition(doc, pos) {
+        if (!tokenDocs.isTokenDoc(doc)) return undefined;
         const range = doc.getWordRangeAtPosition(pos, JSON_ALIAS_RE);
         if (!range) return undefined;
         const key = doc.getText(range).slice(1, -1).trim();

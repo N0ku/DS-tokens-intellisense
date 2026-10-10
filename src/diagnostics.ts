@@ -1,6 +1,6 @@
 // Règles d'analyse — module sans dépendance à 'vscode', testable en pur Node.
 // extension.ts convertit les Finding (offsets) en vscode.Diagnostic (Ranges).
-import { ALIAS_RE, FULL_ALIAS_RE, type Span, type TokenEntry, type TokenIndex } from './tokenIndex.ts';
+import { FULL_ALIAS_RE, type Span, type TokenEntry, type TokenIndex } from './tokenIndex.ts';
 
 export interface Finding {
   file: string;
@@ -12,11 +12,8 @@ export interface Finding {
 
 const HEX_LONG_RE = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 const HEX_SHORT_RE = /^#[0-9a-fA-F]{3,4}$/;
-
-/** Span d'un alias {x.y.z} à l'intérieur de la string $value (le +1 saute le guillemet ouvrant). */
-function aliasSpan(entry: TokenEntry, matchIndex: number, matchLength: number): Span {
-  return { offset: entry.valueSpan.offset + 1 + matchIndex, length: matchLength };
-}
+/** Tokens Studio accepte toute couleur CSS : en plus de l'hex, on tolère transparent et rgb()/hsl(). */
+const STUDIO_CSS_COLOR_RE = /^(?:transparent|(?:rgba?|hsla?)\(.*\))$/i;
 
 /** Distance de Levenshtein bornée, pour les suggestions « vouliez-vous dire… ». */
 function levenshtein(a: string, b: string): number {
@@ -53,7 +50,9 @@ export function analyzeTokens(index: TokenIndex): Finding[] {
 
     // Règle 2 : littéral de couleur invalide (attrape #1855)
     if (entry.type === 'color' && !value.includes('{')) {
-      if (HEX_SHORT_RE.test(value)) {
+      if (entry.format === 'tokens-studio' && STUDIO_CSS_COLOR_RE.test(value.trim())) {
+        // couleur CSS valide pour Tokens Studio
+      } else if (HEX_SHORT_RE.test(value)) {
         findings.push({
           file: entry.file,
           span: entry.valueSpan,
@@ -67,7 +66,9 @@ export function analyzeTokens(index: TokenIndex): Finding[] {
           span: entry.valueSpan,
           severity: 'error',
           code: 'invalid-color',
-          message: `Couleur invalide : « ${value} ». Attendu : #RRGGBB ou #RRGGBBAA.`,
+          message:
+            `Couleur invalide : « ${value} ». Attendu : #RRGGBB ou #RRGGBBAA` +
+            (entry.format === 'tokens-studio' ? ', transparent, rgb(…) ou hsl(…).' : '.'),
         });
       }
     }
@@ -76,9 +77,7 @@ export function analyzeTokens(index: TokenIndex): Finding[] {
     const themes = index.themesForFile(entry.file);
     const isFullAlias = FULL_ALIAS_RE.test(value.trim());
 
-    for (const m of value.matchAll(ALIAS_RE)) {
-      const ref = m[1].trim();
-      const span = aliasSpan(entry, m.index, m[0].length);
+    for (const { key: ref, span } of entry.refs) {
       const ok: string[] = [];
       const missing: string[] = [];
       let cycleMessage: string | undefined;

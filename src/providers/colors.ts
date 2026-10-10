@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { CSS_VAR_USE_RE } from '../diagnostics.ts';
 import type { TokenIndex } from '../tokenIndex.ts';
+import type { TokenDocs } from './tokenDocs.ts';
 
 function hexToColor(hex: string): vscode.Color | undefined {
   const m = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(hex.trim());
@@ -28,16 +29,20 @@ function resolvedHex(index: TokenIndex, key: string, themes: string[]): string |
 export function registerColors(
   context: vscode.ExtensionContext,
   index: TokenIndex,
-  tokenFilter: vscode.DocumentFilter
+  tokenDocs: TokenDocs
 ) {
   // JSON : swatches natifs. Picker éditable sur les hex littéraux ;
   // sur les alias, la pastille montre la couleur résolue mais le picker ne détruit pas l'alias.
   context.subscriptions.push(
-    vscode.languages.registerColorProvider(tokenFilter, {
+    vscode.languages.registerColorProvider(tokenDocs.selector, {
       provideDocumentColors(doc) {
         const colors: vscode.ColorInformation[] = [];
+        if (!tokenDocs.isTokenDoc(doc)) return colors;
+        const text = doc.getText();
         for (const entry of index.entries()) {
           if (entry.file !== doc.uri.fsPath || entry.type !== 'color') continue;
+          // Pastille uniquement sur une valeur string (pas sur un composite)
+          if (text[entry.valueSpan.offset] !== '"') continue;
           const inner = new vscode.Range(
             doc.positionAt(entry.valueSpan.offset + 1),
             doc.positionAt(entry.valueSpan.offset + entry.valueSpan.length - 1)

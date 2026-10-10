@@ -1,0 +1,14 @@
+/* Variables issues des tokens Tokens Studio (design-tokens/), nommage path-kebab-case. */
+body {
+  margin: 0;
+  background: var(--vp-semantic-color-background-main);
+  color: var(--vp-semantic-color-content-primary);
+}
+
+.vp-button {
+  padding: var(--vp-web-component-button-spacing-padding-y) var(--vp-web-component-button-spacing-padding-x);
+  border-radius: var(--vp-web-component-button-border-radius);
+  background: var(--vp-web-component-button-color-container-default);
+  color: var(--vp-web-component-button-color-content);
+  min-width: var(--vp-web-component-button-min-width);
+}

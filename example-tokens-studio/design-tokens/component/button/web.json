@@ -1,0 +1,65 @@
+{
+  "vp": {
+    "web": {
+      "component": {
+        "button": {
+          "color": {
+            "container": {
+              "default": {
+                "type": "color",
+                "value": "{vp.semantic.color.container.brand}"
+              },
+              "hover": {
+                "type": "color",
+                "value": "{vp.semantic.color.container.brand}",
+                "$extensions": {
+                  "studio.tokens": {
+                    "modify": {
+                      "type": "mix",
+                      "value": "0.2",
+                      "space": "srgb",
+                      "color": "{vp.core.color.black}"
+                    }
+                  }
+                }
+              }
+            },
+            "content": {
+              "type": "color",
+              "value": "{vp.semantic.color.content.on-brand}"
+            },
+            "border": {
+              "type": "color",
+              "value": "{vp.core.color.transparent}"
+            }
+          },
+          "border-radius": {
+            "type": "borderRadius",
+            "value": "{vp.semantic.border-radius.full}"
+          },
+          "spacing": {
+            "padding-x": {
+              "type": "spacing",
+              "value": "{vp.semantic.spacing.m}"
+            },
+            "padding-y": {
+              "type": "spacing",
+              "value": "{vp.semantic.spacing.s}"
+            }
+          },
+          "typography": {
+            "label": {
+              "type": "composition",
+              "value": {
+                "typography": "{vp.semantic.typography.label}"
+              }
+            }
+          },
+          "min-width": {
+            "value": "120px"
+          }
+        }
+      }
+    }
+  }
+}

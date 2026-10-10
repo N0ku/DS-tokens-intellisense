@@ -12,6 +12,18 @@
       ],
       "outFiles": ["${workspaceFolder}/dist/**/*.js"],
       "preLaunchTask": "esbuild: build extension"
+    },
+    {
+      "name": "Lancer l'extension (workspace example-tokens-studio/)",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--disable-extensions",
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "${workspaceFolder}/example-tokens-studio"
+      ],
+      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+      "preLaunchTask": "esbuild: build extension"
     }
   ]
 }

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as path from 'node:path';
 import { TokenIndex } from './tokenIndex.ts';
 import { analyzeTokens, analyzeCss, canLintCss, extractCssDecls, type Finding } from './diagnostics.ts';
 import { registerCompletion } from './providers/completion.ts';
@@ -14,6 +15,10 @@ const DEFAULT_TOKENS_GLOB =
   '{**/tokens/**/*.json,**/core.json,**/components.json,**/semantic.json,**/components.*.json,**/semantic.*.json}';
 /** Sortie de build : ni source de tokens (doublons générés), ni CSS à linter. */
 const EXCLUDE = '{**/node_modules/**,**/build/**,**/dist/**}';
+/** Marqueurs d'un export Tokens Studio : tout le JSON de leur dossier est un set de tokens. */
+const TOKENS_STUDIO_MARKERS = '**/{$themes,$metadata}.json';
+/** Fichiers de config Tokens Studio ($themes.json, $metadata.json) : jamais des tokens. */
+const isStudioConfig = (fsPath: string) => path.basename(fsPath).startsWith('$');
 
 export async function activate(context: vscode.ExtensionContext) {
   const folder = vscode.workspace.workspaceFolders?.[0];
@@ -33,12 +38,17 @@ export async function activate(context: vscode.ExtensionContext) {
   const cssTexts = new Map<string, string>();
 
   const isGenerated = (fsPath: string) => /[\\/](?:node_modules|build|dist)[\\/]/.test(fsPath);
-  // Réaffecté par reindexTokens() quand le réglage change.
-  let tokenPattern = new vscode.RelativePattern(ws, readGlob());
-  const tokenFilter: vscode.DocumentFilter = { language: 'json', pattern: tokenPattern };
+  // Réaffectés par reindexTokens() quand le réglage change : le glob utilisateur,
+  // plus un motif par dossier Tokens Studio détecté.
+  let tokenPatterns: vscode.RelativePattern[] = [];
+  // Les providers filtrent via isTokenDoc (dynamique) : le sélecteur reste large.
+  const tokenSelector: vscode.DocumentFilter = { language: 'json', scheme: 'file' };
   const cssFilter: vscode.DocumentFilter = { language: 'css', scheme: 'file' };
 
-  const isTokenDoc = (doc: vscode.TextDocument) => vscode.languages.match({ pattern: tokenPattern }, doc) > 0;
+  const isTokenDoc = (doc: vscode.TextDocument) =>
+    doc.languageId === 'json' &&
+    !isStudioConfig(doc.uri.fsPath) &&
+    (index.hasFile(doc.uri.fsPath) || tokenPatterns.some((pattern) => vscode.languages.match({ pattern }, doc) > 0));
   const isCssDoc = (doc: vscode.TextDocument) => doc.languageId === 'css' && !isGenerated(doc.uri.fsPath);
 
   // --- Diagnostics ---------------------------------------------------------
@@ -113,34 +123,52 @@ export async function activate(context: vscode.ExtensionContext) {
 
   // --- Indexation des tokens (rejouable au changement de glob) -------------
   async function onTokenFile(uri: vscode.Uri) {
+    if (isStudioConfig(uri.fsPath) || isGenerated(uri.fsPath)) return;
     const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
     tokenTexts.set(uri.fsPath, text);
     index.indexFile(uri.fsPath, text);
     refreshDiagnostics();
   }
 
-  let tokenWatcher: vscode.FileSystemWatcher | undefined;
-  context.subscriptions.push({ dispose: () => tokenWatcher?.dispose() });
+  let tokenWatchers: vscode.FileSystemWatcher[] = [];
+  context.subscriptions.push({ dispose: () => tokenWatchers.forEach((w) => w.dispose()) });
 
   async function reindexTokens(glob: string) {
-    tokenWatcher?.dispose();
+    tokenWatchers.forEach((w) => w.dispose());
     for (const file of index.files()) index.removeFile(file);
     tokenTexts.clear();
 
-    tokenPattern = new vscode.RelativePattern(ws, glob);
-    for (const uri of await vscode.workspace.findFiles(tokenPattern, EXCLUDE)) {
+    // Exports Tokens Studio ($themes.json / $metadata.json) : indexés quel que soit le glob,
+    // leur dossier n'ayant pas de nom imposé (design-tokens/, figma-tokens/…).
+    const studioRoots = new Set(
+      (await vscode.workspace.findFiles(TOKENS_STUDIO_MARKERS, EXCLUDE)).map((uri) => path.dirname(uri.fsPath))
+    );
+    tokenPatterns = [
+      new vscode.RelativePattern(ws, glob),
+      ...[...studioRoots].map((root) => new vscode.RelativePattern(vscode.Uri.file(root), '**/*.json')),
+    ];
+
+    const found = new Map<string, vscode.Uri>();
+    for (const pattern of tokenPatterns) {
+      for (const uri of await vscode.workspace.findFiles(pattern, EXCLUDE)) found.set(uri.fsPath, uri);
+    }
+    for (const uri of found.values()) {
+      if (isStudioConfig(uri.fsPath)) continue;
       const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
       tokenTexts.set(uri.fsPath, text);
       index.indexFile(uri.fsPath, text);
     }
 
-    tokenWatcher = vscode.workspace.createFileSystemWatcher(tokenPattern);
-    tokenWatcher.onDidCreate(onTokenFile);
-    tokenWatcher.onDidChange(onTokenFile);
-    tokenWatcher.onDidDelete((uri) => {
-      tokenTexts.delete(uri.fsPath);
-      index.removeFile(uri.fsPath);
-      refreshDiagnostics();
+    tokenWatchers = tokenPatterns.map((pattern) => {
+      const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+      watcher.onDidCreate(onTokenFile);
+      watcher.onDidChange(onTokenFile);
+      watcher.onDidDelete((uri) => {
+        tokenTexts.delete(uri.fsPath);
+        index.removeFile(uri.fsPath);
+        refreshDiagnostics();
+      });
+      return watcher;
     });
   }
 
@@ -192,9 +220,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (!e.affectsConfiguration('dsTokens')) return;
       if (e.affectsConfiguration('dsTokens.tokensGlob')) {
-        // Les diagnostics suivent le nouveau glob immédiatement. Les providers
-        // IntelliSense, eux, ont capturé tokenFilter à l'enregistrement : ils
-        // restent calés sur l'ancien motif jusqu'au rechargement de la fenêtre.
+        // Diagnostics et providers (via isTokenDoc) suivent le nouveau glob immédiatement.
         const glob = readGlob();
         await reindexTokens(glob);
         refreshDiagnostics();
@@ -206,11 +232,12 @@ export async function activate(context: vscode.ExtensionContext) {
   );
 
   // --- Providers IntelliSense ----------------------------------------------
-  registerCompletion(context, index, tokenFilter, cssFilter);
-  registerHover(context, index, tokenFilter, cssFilter);
-  registerDefinition(context, index, tokenFilter, cssFilter);
-  registerColors(context, index, tokenFilter);
-  registerSemanticTokens(context, tokenFilter);
+  const tokenDocs = { selector: tokenSelector, isTokenDoc };
+  registerCompletion(context, index, tokenDocs, cssFilter);
+  registerHover(context, index, tokenDocs, cssFilter);
+  registerDefinition(context, index, tokenDocs, cssFilter);
+  registerColors(context, index, tokenDocs);
+  registerSemanticTokens(context, tokenDocs);
 }
 
 export function deactivate() {}

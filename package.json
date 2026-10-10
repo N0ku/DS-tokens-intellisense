@@ -1,7 +1,7 @@
 {
   "name": "ds-tokens-intellisense",
   "displayName": "DS Tokens IntelliSense",
-  "description": "IntelliSense for DTCG design tokens: diagnostics (theme-broken references, invalid colors, cycles), completion, hover, navigation, and color swatches in token JSON and CSS",
+  "description": "IntelliSense for DTCG and Tokens Studio design tokens: diagnostics (theme-broken references, invalid colors, cycles), completion, hover, navigation, and color swatches in token JSON and CSS",
   "version": "0.1.5",
   "publisher": "n0ku",
   "license": "MIT",
@@ -17,6 +17,7 @@
   "keywords": [
     "design tokens",
     "dtcg",
+    "tokens studio",
     "style-dictionary",
     "css variables",
     "custom properties",
@@ -41,6 +42,7 @@
     "workspaceContains:tokens/**/*.json",
     "workspaceContains:**/{core,components,semantic}.json",
     "workspaceContains:**/{components,semantic}.*.json",
+    "workspaceContains:**/$themes.json",
     "onLanguage:css",
     "onStartupFinished"
   ],
@@ -99,7 +101,7 @@
         "dsTokens.tokensGlob": {
           "type": "string",
           "default": "{**/tokens/**/*.json,**/core.json,**/components.json,**/semantic.json,**/components.*.json,**/semantic.*.json}",
-          "description": "Glob des fichiers de design tokens, relatif à la racine du workspace. Par défaut : le dossier tokens/, plus core.json, components.json, semantic.json et leurs variantes par thème (components.dark.json, semantic.light.json…)."
+          "description": "Glob des fichiers de design tokens, relatif à la racine du workspace. Par défaut : le dossier tokens/, plus core.json, components.json, semantic.json et leurs variantes par thème (components.dark.json, semantic.light.json…). Les dossiers Tokens Studio (contenant $themes.json ou $metadata.json) sont indexés en plus, quel que soit ce glob."
         },
         "dsTokens.nameHighlights": {
           "type": "boolean",

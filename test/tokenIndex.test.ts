@@ -243,3 +243,205 @@ test('layout plat : résolution par thème avec semantic.<theme>.json et compone
   // Aucun faux positif : tout est résolu dans les deux thèmes
   assert.deepEqual(analyzeTokens(index), []);
 });
+
+// --- Format Tokens Studio (value / type sans $, layout semantic/<marque>/<mode>) ---
+
+function studioIndex(overrides: Partial<Record<'core' | 'wonderLight' | 'wonderDark' | 'button', string>> = {}) {
+  const root = '/ws/design-tokens';
+  const index = new TokenIndex();
+  index.indexFile(
+    `${root}/core/core.json`,
+    overrides.core ??
+      JSON.stringify({
+        vp: {
+          core: {
+            color: {
+              black: { type: 'color', value: '#000000' },
+              white: { type: 'color', value: '#FFFFFF' },
+              transparent: { type: 'color', value: 'transparent' },
+              blue: { '500': { type: 'color', value: '#378ADD' }, '600': { type: 'color', value: '#185FA5' } },
+            },
+            'font-size': { '300': { type: 'fontSizes', value: '16' } },
+            'font-family': { inter: { type: 'fontFamilies', value: 'Inter' } },
+          },
+        },
+      })
+  );
+  index.indexFile(
+    `${root}/semantic/wonder/light.json`,
+    overrides.wonderLight ??
+      JSON.stringify({
+        vp: {
+          semantic: {
+            color: { brand: { type: 'color', value: '{vp.core.color.blue.600}' } },
+            typography: {
+              body: {
+                type: 'typography',
+                value: { fontFamily: '{vp.core.font-family.inter}', fontSize: '{vp.core.font-size.300}' },
+              },
+            },
+          },
+        },
+      })
+  );
+  index.indexFile(
+    `${root}/semantic/wonder/dark.json`,
+    overrides.wonderDark ??
+      JSON.stringify({
+        vp: {
+          semantic: {
+            color: { brand: { type: 'color', value: '{vp.core.color.blue.500}' } },
+            typography: {
+              body: {
+                type: 'typography',
+                value: { fontFamily: '{vp.core.font-family.inter}', fontSize: '{vp.core.font-size.300}' },
+              },
+            },
+          },
+        },
+      })
+  );
+  index.indexFile(
+    `${root}/component/button/web.json`,
+    overrides.button ??
+      JSON.stringify({
+        vp: {
+          web: {
+            component: {
+              button: {
+                background: { type: 'color', value: '{vp.semantic.color.brand}' },
+                hover: {
+                  type: 'color',
+                  value: '{vp.semantic.color.brand}',
+                  $extensions: {
+                    'studio.tokens': {
+                      modify: { type: 'mix', value: '0.2', space: 'srgb', color: '{vp.core.color.black}' },
+                    },
+                  },
+                },
+                label: { type: 'composition', value: { typography: '{vp.semantic.typography.body}' } },
+                'min-width': { value: '200px' },
+              },
+            },
+          },
+        },
+      })
+  );
+  return index;
+}
+
+test('Tokens Studio : value/type sans $, tokens non typés, composites', () => {
+  const index = studioIndex();
+  const bg = index.entryAt('/ws/design-tokens/component/button/web.json', 'vp.web.component.button.background');
+  assert.ok(bg);
+  assert.equal(bg.format, 'tokens-studio');
+  assert.equal(bg.type, 'color');
+  assert.equal(bg.value, '{vp.semantic.color.brand}');
+  // Token sans type : reconnu (valeur non-objet)
+  const minWidth = index.entryAt('/ws/design-tokens/component/button/web.json', 'vp.web.component.button.min-width');
+  assert.equal(minWidth?.value, '200px');
+  assert.equal(minWidth?.type, undefined);
+  // Composite : valeur sérialisée, alias collectés
+  const body = index.entryAt('/ws/design-tokens/semantic/wonder/light.json', 'vp.semantic.typography.body');
+  assert.deepEqual(JSON.parse(body!.value), { fontFamily: '{vp.core.font-family.inter}', fontSize: '{vp.core.font-size.300}' });
+  assert.deepEqual(body!.refs.map((r) => r.key), ['vp.core.font-family.inter', 'vp.core.font-size.300']);
+  assert.ok(index.cssVars().has('--vp-web-component-button-background'));
+});
+
+test('Tokens Studio : les spans des alias pointent exactement sur {…} dans le fichier', () => {
+  const text = JSON.stringify(
+    {
+      a: {
+        type: 'typography',
+        value: { fontFamily: '{x.font}, {x.fallback}', fontSize: '{x.size}' },
+        $extensions: { 'studio.tokens': { modify: { color: '{x.black}' } } },
+      },
+    },
+    null,
+    2
+  );
+  const index = new TokenIndex();
+  index.indexFile('/ws/core.json', text);
+  const [entry] = index.entries();
+  const slices = entry.refs.map((r) => text.slice(r.span.offset, r.span.offset + r.span.length));
+  assert.deepEqual(slices, ['{x.font}', '{x.fallback}', '{x.size}', '{x.black}']);
+});
+
+test('Tokens Studio : layout semantic/<marque>/<mode> → thème <marque>-<mode>', () => {
+  assert.equal(inferLayer('/ws/design-tokens/semantic/wonder/light.json'), 'semantic:wonder-light');
+  assert.equal(inferLayer('/ws/design-tokens/semantic/legacy/dark.json'), 'semantic:legacy-dark');
+  assert.equal(inferLayer('C:\\ws\\design-tokens\\semantic\\wonder\\dark.json'), 'semantic:wonder-dark');
+  assert.equal(inferLayer('/ws/design-tokens/component/button/web.json'), 'component');
+  assert.equal(inferLayer('/ws/design-tokens/core/core.json'), 'core');
+  // Les layouts historiques ne bougent pas
+  assert.equal(inferLayer('/ws/tokens/semantic/light.tokens.json'), 'semantic:light');
+
+  const index = studioIndex();
+  index.indexFile(
+    '/ws/design-tokens/semantic/legacy/light.json',
+    JSON.stringify({ vp: { semantic: { color: { brand: { type: 'color', value: '#FF0000' } } } } })
+  );
+  // '*-light' d'abord, puis ordre alphabétique
+  assert.deepEqual(index.themeNames(), ['legacy-light', 'wonder-light', 'wonder-dark']);
+  assert.equal(index.resolve('vp.web.component.button.background', 'wonder-light').terminal, '#185FA5');
+  assert.equal(index.resolve('vp.web.component.button.background', 'wonder-dark').terminal, '#378ADD');
+  assert.equal(index.resolve('vp.web.component.button.background', 'legacy-light').terminal, '#FF0000');
+});
+
+test('Tokens Studio : export cohérent → aucun diagnostic (transparent accepté)', () => {
+  assert.deepEqual(analyzeTokens(studioIndex()), []);
+});
+
+test('Tokens Studio : alias cassé dans un composite ou un modificateur → unknown-ref', () => {
+  const index = studioIndex({
+    button: JSON.stringify({
+      vp: {
+        web: {
+          component: {
+            button: {
+              label: { type: 'composition', value: { typography: '{vp.semantic.typography.bodyy}' } },
+              hover: {
+                type: 'color',
+                value: '{vp.core.color.white}',
+                $extensions: { 'studio.tokens': { modify: { type: 'mix', value: '0.2', color: '{vp.core.color.blak}' } } },
+              },
+            },
+          },
+        },
+      },
+    }),
+  });
+  const unknown = analyzeTokens(index).filter((f) => f.code === 'unknown-ref');
+  assert.equal(unknown.length, 2);
+  assert.match(unknown[0].message, /vp\.semantic\.typography\.body\b/); // suggestion
+  assert.match(unknown[1].message, /vp\.core\.color\.black/);
+});
+
+test('Tokens Studio : couleur invalide → error, rgba()/transparent acceptés', () => {
+  const index = studioIndex({
+    core: JSON.stringify({
+      vp: {
+        core: {
+          color: {
+            bad: { type: 'color', value: 'blurple' },
+            rgba: { type: 'color', value: 'rgba(0, 0, 0, 0.5)' },
+            none: { type: 'color', value: 'transparent' },
+          },
+        },
+      },
+    }),
+    wonderLight: '{}',
+    wonderDark: '{}',
+    button: '{}',
+  });
+  const findings = analyzeTokens(index);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].code, 'invalid-color');
+  assert.match(findings[0].message, /blurple/);
+});
+
+test('un objet `value` sans `type` reste un groupe (token nommé « value »)', () => {
+  const index = new TokenIndex();
+  index.indexFile('/ws/core.json', JSON.stringify({ size: { value: { $value: '4px', $type: 'dimension' } } }));
+  assert.deepEqual(index.entries().map((e) => [e.key, e.format]), [['size.value', 'dtcg']]);
+});
